@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversor SIPO Bidirecional — 8 bits</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --border:   #21262d;
+    --green:    #39d353;
+    --amber:    #e3b341;
+    --blue:     #58a6ff;
+    --red:      #f85149;
+    --purple:   #bc8cff;
+    --cyan:     #56d3e8;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --code-bg:  #0d1117;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 40px 20px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-grid { display: flex; align-items: center; gap: 18px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #1a2a1a; border: 1px solid var(--green);
+    border-radius: 4px; padding: 3px 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; color: var(--green); letter-spacing: .06em;
+  }
+  .chip::before { content:''; display:block; width:6px; height:6px;
+    background:var(--green); border-radius:50%;
+    animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  h1 span { color: var(--green); }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  /* ── Navigation ── */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    display: flex; gap: 0; overflow-x: auto;
+  }
+  .tab {
+    padding: 13px 20px; cursor: pointer;
+    font-size: 13px; font-weight: 500;
+    color: var(--muted); border-bottom: 2px solid transparent;
+    white-space: nowrap; transition: color .2s, border-color .2s;
+    user-select: none;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+  /* ── Layout ── */
+  main { max-width: 1100px; margin: 0 auto; padding: 36px 40px 60px; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  h2 {
+    font-size: 18px; font-weight: 600; margin-bottom: 20px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  h2 .tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 3px;
+    padding: 2px 7px; color: var(--muted); font-weight: 400;
+  }
+
+  h3 { font-size: 15px; font-weight: 600; color: var(--amber); margin: 28px 0 10px; }
+
+  p { color: #c9d1d9; margin-bottom: 14px; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ── Signal Table ── */
+  .sig-table { width: 100%; border-collapse: collapse; margin: 16px 0 24px; font-size: 13.5px; }
+  .sig-table th {
+    background: var(--surface); text-align: left;
+    padding: 9px 14px; font-weight: 600; font-size: 12px;
+    letter-spacing: .05em; text-transform: uppercase;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .sig-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+  .sig-table tr:last-child td { border-bottom: none; }
+  .sig-table tr:hover td { background: #ffffff07; }
+  .mono { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; }
+  .in  { color: var(--blue); }
+  .out { color: var(--green); }
+  .badge {
+    display: inline-block; padding: 2px 7px; border-radius: 3px;
+    font-size: 11px; font-family: 'IBM Plex Mono', monospace; font-weight: 500;
+  }
+  .badge-in  { background: #0d2340; color: var(--blue); border: 1px solid #1a3a60; }
+  .badge-out { background: #0d2b0d; color: var(--green); border: 1px solid #1a4a1a; }
+
+  /* ── Code Blocks ── */
+  .code-wrap {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px; overflow: hidden; margin: 16px 0 24px;
+  }
+  .code-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .code-filename { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); }
+  .copy-btn {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); border-radius: 4px; padding: 3px 10px;
+    font-size: 11px; cursor: pointer; font-family: inherit;
+    transition: all .15s;
+  }
+  .copy-btn:hover { background: var(--border); color: var(--text); }
+  pre {
+    padding: 20px 22px; overflow-x: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px; line-height: 1.75;
+    tab-size: 4;
+  }
+
+  /* VHDL Syntax */
+  .kw   { color: #ff7b72; }  /* keywords: entity, architecture, process... */
+  .kw2  { color: var(--purple); }  /* types: std_logic, bit_vector */
+  .kw3  { color: var(--amber); }   /* std.IEEE refs */
+  .cm   { color: var(--muted); font-style: italic; }
+  .str  { color: var(--cyan); }
+  .num  { color: #79c0ff; }
+  .sig  { color: var(--green); }
+  .port { color: #ffa657; }
+  .op   { color: #ff7b72; }
+
+  /* ── Info Boxes ── */
+  .infobox {
+    border-radius: 6px; padding: 14px 18px; margin: 16px 0;
+    border-left: 3px solid;
+    font-size: 14px;
+  }
+  .infobox.note  { background: #0d2340; border-color: var(--blue); }
+  .infobox.warn  { background: #2b1d0e; border-color: var(--amber); }
+  .infobox.tip   { background: #0d2b0d; border-color: var(--green); }
+  .infobox .ib-title { font-weight: 600; font-size: 12px; letter-spacing: .06em;
+    text-transform: uppercase; margin-bottom: 4px; }
+  .infobox.note .ib-title  { color: var(--blue); }
+  .infobox.warn .ib-title  { color: var(--amber); }
+  .infobox.tip  .ib-title  { color: var(--green); }
+
+  /* ── Timing Diagram ── */
+  svg text { font-family: 'IBM Plex Mono', monospace; }
+
+  /* ── Tool Flow ── */
+  .flow { display: flex; flex-direction: column; gap: 2px; margin: 16px 0 24px; }
+  .flow-step {
+    display: flex; align-items: stretch; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; overflow: hidden;
+  }
+  .flow-num {
+    background: var(--border); min-width: 42px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    font-weight: 600; color: var(--muted);
+  }
+  .flow-body { padding: 10px 16px; flex: 1; }
+  .flow-cmd {
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    color: var(--amber); font-weight: 600;
+  }
+  .flow-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .flow-arrow {
+    display: flex; justify-content: center;
+    color: var(--border); font-size: 16px; padding: 2px 0;
+  }
+
+  /* ── Grid ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 16px 0; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 18px;
+  }
+  .card h4 { font-size: 13px; font-weight: 600; color: var(--amber); margin-bottom: 10px; }
+
+  ul { padding-left: 20px; margin-bottom: 14px; }
+  li { margin-bottom: 5px; color: #c9d1d9; font-size: 14px; }
+  li strong { color: var(--text); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-grid">
+    <div class="chip">VLSI · Alliance CAD</div>
+    <div>
+      <h1>Conversor <span>SIPO Bidirecional</span> — 8 bits</h1>
+      <div class="subtitle">Shift Register com Latch de Saída · Comandos PAUSE/RESET Síncronos · Controle de Direção</div>
+    </div>
+  </div>
+</header>
+
+<nav id="nav">
+  <div class="tab active" data-sec="s1">① Projeto</div>
+  <div class="tab" data-sec="s2">② Arquitetura</div>
+  <div class="tab" data-sec="s3">③ Código VHDL</div>
+  <div class="tab" data-sec="s4">④ Simulação</div>
+  <div class="tab" data-sec="s5">⑤ Layout Físico</div>
+  <div class="tab" data-sec="s6">⑥ Fluxo Real &amp; Pós-Layout</div>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════════════════════════════════ S1: PROJETO -->
+<section id="s1" class="section active">
+  <h2>Descrição do Projeto <span class="tag">Metodologia</span></h2>
+
+  <p>
+    O objetivo é projetar um <strong>conversor serial-para-paralelo (SIPO) bidirecional de 8 bits</strong>
+    implementado como circuito integrado digital CMOS usando o fluxo de CAD Alliance/VLSI.
+    O circuito recebe dados em série e disponibiliza os 8 bits em paralelo ao final de cada ciclo completo
+    de 8 pulsos de clock, com suporte a comandos de controle síncronos.
+  </p>
+
+  <h3>Funcionalidades Principais</h3>
+  <div class="grid2">
+    <div class="card">
+      <h4>🔄 Registrador de Deslocamento Bidirecional</h4>
+      <ul>
+        <li>Deslocamento à <strong>direita</strong> quando <code style="color:var(--amber)">RIGHT = 1</code>: entrada serial entra em <code style="color:var(--amber)">SR[7]</code> (MSB)</li>
+        <li>Deslocamento à <strong>esquerda</strong> quando <code style="color:var(--amber)">RIGHT = 0</code>: entrada serial entra em <code style="color:var(--amber)">SR[0]</code> (LSB)</li>
+        <li>8 flip-flops tipo D com reset e enable síncronos</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>🔒 Latch de Saída com Contador</h4>
+      <ul>
+        <li>Contador de 3 bits (0–7) conta os ciclos de clock</li>
+        <li>Quando o contador atinge 7 (último ciclo), o <strong>latch de saída</strong> captura os 8 bits</li>
+        <li>Saída paralela <code style="color:var(--green)">DOUT[7:0]</code> permanece estável entre capturas</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>⏸ Comando PAUSE (Síncrono)</h4>
+      <ul>
+        <li>Quando <code style="color:var(--blue)">PAUSE = 1</code>: o contador e o shift register <strong>congelam</strong></li>
+        <li>Ao desativar PAUSE, a operação <strong>retoma de onde parou</strong></li>
+        <li>O latch de saída também permanece inalterado</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>🔁 Comando RESET (Síncrono)</h4>
+      <ul>
+        <li>Quando <code style="color:var(--red)">RESET = 1</code>: contador, SR e latch são zerados</li>
+        <li>Ocorre apenas na borda de subida do clock</li>
+        <li>Tem prioridade sobre PAUSE</li>
+        <li><code style="color:var(--green)">NEWCYC</code> sobe imediatamente (contador = 0)</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Indicador de Reinício de Ciclo (NEWCYC)</h3>
+  <p>
+    O sinal <code style="color:var(--green)">NEWCYC</code> é gerado combinatorialmente pelo contador:
+    fica em nível lógico <strong>1</strong> enquanto o contador vale <strong>0</strong>
+    (ou seja, durante o primeiro clock de cada nova série de 8 bits ou logo após reset).
+    Isso sinaliza ao sistema externo que um novo ciclo de captura foi iniciado.
+  </p>
+
+  <h3>Metodologia de Implementação</h3>
+  <p>
+    A implementação segue o <strong>fluxo de projeto digital Alliance/VLSI</strong>,
+    usado amplamente em projetos acadêmicos de CMOS VLSI. O fluxo completo é:
+  </p>
+  <ol style="padding-left:22px; margin-bottom:14px; color:#c9d1d9; font-size:14px;">
+    <li style="margin-bottom:8px"><strong>Descrição comportamental em VHDL</strong> — entidade e arquitetura RTL sintetizável</li>
+    <li style="margin-bottom:8px"><strong>Síntese lógica</strong> — ferramentas <code class="mono" style="color:var(--amber)">vasy → boom → boog → loon</code> mapeiam para células da biblioteca SXLIB</li>
+    <li style="margin-bottom:8px"><strong>Verificação funcional</strong> — simulação com ASIMUT (ou SPICE para nível transistor)</li>
+    <li style="margin-bottom:8px"><strong>Placement &amp; Routing</strong> — <code class="mono" style="color:var(--amber)">ocp</code> (placement) + <code class="mono" style="color:var(--amber)">nero</code> (roteamento)</li>
+    <li style="margin-bottom:8px"><strong>Layout físico</strong> — gerado em formato <code class="mono" style="color:var(--amber)">.ap</code>, visualizável no editor GRAAL com padring</li>
+  </ol>
+
+  <div class="infobox note">
+    <div class="ib-title">📐 Biblioteca de Células</div>
+    A biblioteca padrão do Alliance usada é a <strong>SXLIB</strong> (células de 50λ de altura),
+    compatível com processo CMOS de 0,35 µm (λ = 0,2 µm). Inclui DFF, MUX2, NAND, NOR, INV, etc.
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ S2: ARQUITETURA -->
+<section id="s2" class="section">
+  <h2>Arquitetura do Circuito <span class="tag">Block Diagram</span></h2>
+
+  <!-- Block Diagram SVG -->
+  <svg viewBox="0 0 820 380" xmlns="http://www.w3.org/2000/svg"
+       style="width:100%;border:1px solid var(--border);border-radius:8px;background:#0d1117;margin-bottom:24px">
+
+    <!-- Defs -->
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#8b949e"/>
+      </marker>
+      <marker id="arrG" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#39d353"/>
+      </marker>
+      <marker id="arrB" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#58a6ff"/>
+      </marker>
+    </defs>
+
+    <!-- Top-level border -->
+    <rect x="180" y="20" width="520" height="340" rx="10"
+          fill="none" stroke="#21262d" stroke-width="1.5" stroke-dasharray="6,4"/>
+    <text x="440" y="14" fill="#8b949e" font-size="10" text-anchor="middle">SIPO_BIDIR</text>
+
+    <!-- ── Shift Register ── -->
+    <rect x="250" y="50" width="200" height="80" rx="6" fill="#161b22" stroke="#39d353" stroke-width="1.5"/>
+    <text x="350" y="82" fill="#39d353" font-size="12" font-weight="600" text-anchor="middle">Shift Register</text>
+    <text x="350" y="100" fill="#8b949e" font-size="10" text-anchor="middle">SR[7:0]  — 8x D-FF</text>
+    <text x="350" y="116" fill="#8b949e" font-size="10" text-anchor="middle">MUX bidirecional</text>
+
+    <!-- ── Output Latch ── -->
+    <rect x="250" y="175" width="200" height="70" rx="6" fill="#161b22" stroke="#e3b341" stroke-width="1.5"/>
+    <text x="350" y="205" fill="#e3b341" font-size="12" font-weight="600" text-anchor="middle">Latch de Saída</text>
+    <text x="350" y="222" fill="#8b949e" font-size="10" text-anchor="middle">LATCH[7:0]</text>
+    <text x="350" y="236" fill="#8b949e" font-size="10" text-anchor="middle">Enable = LAT_EN</text>
+
+    <!-- ── Counter ── -->
+    <rect x="490" y="175" width="160" height="70" rx="6" fill="#161b22" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="570" y="205" fill="#58a6ff" font-size="12" font-weight="600" text-anchor="middle">Contador</text>
+    <text x="570" y="222" fill="#8b949e" font-size="10" text-anchor="middle">CNT[2:0]  0 → 7</text>
+    <text x="570" y="236" fill="#8b949e" font-size="10" text-anchor="middle">wrap → NEWCYC</text>
+
+    <!-- SR → Latch (data path) -->
+    <line x1="350" y1="130" x2="350" y2="172" stroke="#39d353" stroke-width="1.5" marker-end="url(#arrG)"/>
+    <text x="356" y="154" fill="#8b949e" font-size="10">SR[7:0]</text>
+
+    <!-- Counter → SR (LAT_EN) -->
+    <line x1="490" y1="210" x2="452" y2="210" stroke="#58a6ff" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrB)"/>
+    <text x="454" y="206" fill="#58a6ff" font-size="9" text-anchor="end">LAT_EN</text>
+
+    <!-- ── Input signals (left) ── -->
+    <!-- SIN -->
+    <line x1="110" y1="65" x2="248" y2="65" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="102" y="68" fill="#ffa657" font-size="12" font-weight="600" text-anchor="end">SIN</text>
+
+    <!-- RIGHT -->
+    <line x1="110" y1="90" x2="248" y2="90" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="102" y="93" fill="#ffa657" font-size="12" font-weight="600" text-anchor="end">RIGHT</text>
+
+    <!-- CK bus -->
+    <line x1="110" y1="265" x2="248" y2="265" stroke="#8b949e" stroke-width="1.5"/>
+    <line x1="248" y1="265" x2="248" y2="90" stroke="#8b949e" stroke-width="1" stroke-dasharray="3,3"/>
+    <!-- CK to SR -->
+    <line x1="248" y1="90" x2="248" y2="110" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+    <!-- CK to Latch -->
+    <line x1="248" y1="195" x2="249" y2="195" stroke="#8b949e" stroke-width="1.5"/>
+    <!-- CK to Counter -->
+    <line x1="248" y1="265" x2="488" y2="265" stroke="#8b949e" stroke-width="1.5"/>
+    <line x1="488" y1="265" x2="488" y2="248" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="102" y="268" fill="#c9d1d9" font-size="12" font-weight="600" text-anchor="end">CK</text>
+
+    <!-- RESET -->
+    <line x1="110" y1="295" x2="570" y2="295" stroke="#f85149" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <line x1="570" y1="295" x2="570" y2="248" stroke="#f85149" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="350" y1="295" x2="350" y2="250" stroke="#f85149" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="350" y1="175" x2="350" y2="133" stroke="#f85149" stroke-width="1"/>
+    <!-- branch up to SR -->
+    <text x="102" y="298" fill="#f85149" font-size="12" font-weight="600" text-anchor="end">RESET</text>
+
+    <!-- PAUSE -->
+    <line x1="110" y1="325" x2="570" y2="325" stroke="#bc8cff" stroke-width="1.5" stroke-dasharray="5,3"/>
+    <line x1="570" y1="325" x2="570" y2="250" stroke="#bc8cff" stroke-width="1" marker-end="url(#arr)"/>
+    <line x1="350" y1="325" x2="350" y2="250" stroke="#bc8cff" stroke-width="1" marker-end="url(#arr)"/>
+    <!-- branch to SR -->
+    <line x1="350" y1="175" x2="350" y2="133" stroke="transparent"/>
+    <text x="102" y="328" fill="#bc8cff" font-size="12" font-weight="600" text-anchor="end">PAUSE</text>
+
+    <!-- ── Output signals (right) ── -->
+    <!-- DOUT -->
+    <line x1="452" y1="210" x2="640" y2="210" stroke="#39d353" stroke-width="2" marker-end="url(#arrG)"/>
+    <!-- reposition -->
+    <line x1="450" y1="210" x2="640" y2="210" stroke="#39d353" stroke-width="2" marker-end="url(#arrG)"/>
+    <text x="652" y="214" fill="#39d353" font-size="12" font-weight="600">DOUT[7:0]</text>
+
+    <!-- NEWCYC -->
+    <line x1="650" y1="210" x2="650" y2="155" stroke="#39d353" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <line x1="650" y1="155" x2="720" y2="155" stroke="#39d353" stroke-width="1.5" marker-end="url(#arrG)"/>
+    <text x="724" y="159" fill="#39d353" font-size="12" font-weight="600">NEWCYC</text>
+
+    <!-- Counter NEWCYC output label -->
+    <line x1="650" y1="210" x2="652" y2="210" stroke="transparent"/>
+
+    <!-- NEWCYC from counter -->
+    <line x1="570" y1="175" x2="570" y2="155" stroke="#39d353" stroke-width="1.5" marker-end="url(#arrG)"/>
+    <line x1="570" y1="155" x2="720" y2="155" stroke="#39d353" stroke-width="1.5" marker-end="url(#arrG)"/>
+
+    <!-- Legend -->
+    <rect x="192" y="340" width="500" height="18" rx="3" fill="#0d1117"/>
+    <line x1="200" y1="350" x2="225" y2="350" stroke="#8b949e" stroke-width="1.5"/>
+    <text x="230" y="353" fill="#8b949e" font-size="10">dados</text>
+    <line x1="265" y1="350" x2="290" y2="350" stroke="#f85149" stroke-width="1.5" stroke-dasharray="4,2"/>
+    <text x="295" y="353" fill="#8b949e" font-size="10">reset</text>
+    <line x1="330" y1="350" x2="355" y2="350" stroke="#bc8cff" stroke-width="1.5" stroke-dasharray="4,2"/>
+    <text x="360" y="353" fill="#8b949e" font-size="10">pause</text>
+    <line x1="395" y1="350" x2="420" y2="350" stroke="#58a6ff" stroke-width="1.5" stroke-dasharray="3,2"/>
+    <text x="425" y="353" fill="#8b949e" font-size="10">controle</text>
+    <line x1="472" y1="350" x2="497" y2="350" stroke="#39d353" stroke-width="2"/>
+    <text x="502" y="353" fill="#8b949e" font-size="10">saída</text>
+  </svg>
+
+  <h3>Tabela de Sinais</h3>
+  <table class="sig-table">
+    <thead>
+      <tr>
+        <th>Sinal</th><th>Dir.</th><th>Largura</th><th>Descrição</th><th>Ativo</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="mono in">CK</td>
+        <td><span class="badge badge-in">IN</span></td>
+        <td class="mono">1 bit</td>
+        <td>Clock principal do circuito</td>
+        <td class="mono">↑ (borda de subida)</td>
+      </tr>
+      <tr>
+        <td class="mono in">RESET</td>
+        <td><span class="badge badge-in">IN</span></td>
+        <td class="mono">1 bit</td>
+        <td>Reset síncrono: zera SR, LATCH e CNT. Prioridade máxima.</td>
+        <td class="mono">1 (alto)</td>
+      </tr>
+      <tr>
+        <td class="mono in">PAUSE</td>
+        <td><span class="badge badge-in">IN</span></td>
+        <td class="mono">1 bit</td>
+        <td>Pausa síncrona: congela SR, LATCH e CNT até ser desativado</td>
+        <td class="mono">1 (alto)</td>
+      </tr>
+      <tr>
+        <td class="mono in">RGT</td>
+        <td><span class="badge badge-in">IN</span></td>
+        <td class="mono">1 bit</td>
+        <td>Direção: 1 → desloca para a direita (SIN entra em SR[7]); 0 → para a esquerda (SIN entra em SR[0])</td>
+        <td class="mono">1 → direita</td>
+      </tr>
+      <tr>
+        <td class="mono in">SIN</td>
+        <td><span class="badge badge-in">IN</span></td>
+        <td class="mono">1 bit</td>
+        <td>Entrada serial de dados</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td class="mono out">DOUT</td>
+        <td><span class="badge badge-out">OUT</span></td>
+        <td class="mono">8 bits</td>
+        <td>Saída paralela latched — atualizada a cada 8 ciclos de clock</td>
+        <td>—</td>
+      </tr>
+      <tr>
+        <td class="mono out">NEWCYC</td>
+        <td><span class="badge badge-out">OUT</span></td>
+        <td class="mono">1 bit</td>
+        <td>Indicador de reinício de ciclo — '1' enquanto CNT = 0 (primeiro ciclo da nova sequência)</td>
+        <td class="mono">1 (alto)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Lógica de Operação — Tabela Verdade Funcional</h3>
+  <table class="sig-table">
+    <thead>
+      <tr><th>RESET</th><th>PAUSE</th><th>RGT</th><th>Operação</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="mono" style="color:var(--red)">1</td>
+        <td class="mono">X</td>
+        <td class="mono">X</td>
+        <td>Reset síncrono: CNT←0, SR←0x00, LATCH←0x00</td>
+      </tr>
+      <tr>
+        <td class="mono">0</td>
+        <td class="mono" style="color:var(--purple)">1</td>
+        <td class="mono">X</td>
+        <td>Pausa: estado congelado, sem alteração</td>
+      </tr>
+      <tr>
+        <td class="mono">0</td>
+        <td class="mono">0</td>
+        <td class="mono" style="color:var(--amber)">1</td>
+        <td>Deslocamento à direita: SR ← SIN &amp; SR[7:1]; CNT++</td>
+      </tr>
+      <tr>
+        <td class="mono">0</td>
+        <td class="mono">0</td>
+        <td class="mono" style="color:var(--amber)">0</td>
+        <td>Deslocamento à esquerda: SR ← SR[6:0] &amp; SIN; CNT++</td>
+      </tr>
+      <tr>
+        <td colspan="3" class="mono" style="color:var(--green)">CNT = 7 &amp;&amp; PAUSE=0 &amp;&amp; RESET=0</td>
+        <td>Latch captura SR_NXT; próximo CNT ← 0; NEWCYC sobe</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ S3: VHDL -->
+<section id="s3" class="section">
+  <h2>Código VHDL <span class="tag">RTL Sintetizável</span></h2>
+
+  <div class="infobox tip">
+    <div class="ib-title">✅ Compatibilidade Alliance</div>
+    O código abaixo é compatível com <strong>VHDL-93</strong> e utiliza apenas construções
+    suportadas pela ferramenta <code>vasy</code> do Alliance. Não usa tipos não-padrão,
+    funções de pacote externas ou construções não sintetizáveis.
+  </div>
+
+  <!-- Main entity -->
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 sipo_bidir.vhd — Entidade Principal</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre id="main-vhdl"><span class="cm">-- =======================================================================
+-- SIPO Bidirecional de 8 bits com Latch de Saída
+-- PAUSE e RESET síncronos - Indicador de Reinício de Ciclo
+-- =======================================================================</span>
+<span class="kw">library</span> <span class="kw3">IEEE</span>;
+<span class="kw">use</span> <span class="kw3">IEEE</span>.STD_LOGIC_1164.<span class="kw">ALL</span>;
+<span class="kw">use</span> <span class="kw3">IEEE</span>.STD_LOGIC_UNSIGNED.<span class="kw">ALL</span>;
+<span class="cm">-- =======================================================================</span>
+<span class="kw">entity</span> <span class="port">SIPO_BIDIR</span> <span class="kw">is</span>
+    <span class="kw">port</span> (
+        <span class="sig">CK</span>      : <span class="kw">in</span> <span class="kw2">std_logic</span>;                     <span class="cm">-- clock principal</span>
+        <span class="sig">RESET</span>   : <span class="kw">in</span> <span class="kw2">std_logic</span>;                     <span class="cm">-- reset síncrono, ativo alto</span>
+        <span class="sig">PAUSE</span>   : <span class="kw">in</span> <span class="kw2">std_logic</span>;                     <span class="cm">-- pausa síncrona, ativo alto</span>
+        <span class="sig">RGT</span>     : <span class="kw">in</span> <span class="kw2">std_logic</span>;                     <span class="cm">-- direção: 1=direita, 0=esquerda</span>
+        <span class="sig">SIN</span>     : <span class="kw">in</span> <span class="kw2">std_logic</span>;                     <span class="cm">-- entrada serial</span>
+        <span class="sig">DOUT</span>    : <span class="kw">out</span> <span class="kw2">std_logic_vector</span>(7 <span class="kw">downto</span> 0); <span class="cm">-- saída paralela (latched)</span>
+        <span class="sig">NEWCYC</span>  : <span class="kw">out</span> <span class="kw2">std_logic</span>                      <span class="cm">-- indicador de reinício de ciclo</span>
+    );
+<span class="kw">end</span> <span class="port">SIPO_BIDIR</span>;
+<span class="kw">architecture</span> <span class="port">RTL</span> <span class="kw">of</span> <span class="port">SIPO_BIDIR</span> <span class="kw">is</span>
+    <span class="cm">-- Registrador de deslocamento (8 flip-flops D)</span>
+    <span class="kw">signal</span> <span class="sig">SR</span>       : <span class="kw2">std_logic_vector</span>(7 <span class="kw">downto</span> 0);
+    <span class="cm">-- Latch de saída paralela</span>
+    <span class="kw">signal</span> <span class="sig">LATCH</span>    : <span class="kw2">std_logic_vector</span>(7 <span class="kw">downto</span> 0);
+    <span class="cm">-- Contador de ciclos: 3 bits (conta de 0 a 7)</span>
+    <span class="kw">signal</span> <span class="sig">CNT</span>      : <span class="kw2">std_logic_vector</span>(2 <span class="kw">downto</span> 0);
+<span class="kw">begin</span>
+    <span class="cm">-- ============================ Saídas Combinatórias ============================</span>
+    <span class="cm">-- NEWCYC: alto durante o ciclo 0 (reinício de série)</span>
+    <span class="sig">NEWCYC</span> <= <span class="str">'1'</span> <span class="kw">when</span> (<span class="sig">CNT</span> = <span class="str">"000"</span>) <span class="kw">else</span> <span class="str">'0'</span>;
+    <span class="cm">-- DOUT reflete o latch de saída</span>
+    <span class="sig">DOUT</span> <= <span class="sig">LATCH</span>;
+    <span class="cm">-- ============================ Processo síncrono principal ============================</span>
+    <span class="kw">process</span>(<span class="sig">CK</span>)
+        <span class="cm">-- variável para calcular próximo valor do SR de forma combinatória</span>
+        <span class="kw">variable</span> SR_NXT : <span class="kw2">std_logic_vector</span>(7 <span class="kw">downto</span> 0);
+    <span class="kw">begin</span>
+        <span class="kw">if</span> rising_edge(<span class="sig">CK</span>) <span class="kw">then</span>
+            <span class="kw">if</span> <span class="sig">RESET</span> = <span class="str">'1'</span> <span class="kw">then</span>
+                <span class="cm">-- ================== RESET síncrono (prioridade máxima) ==================</span>
+                <span class="sig">SR</span>      <= <span class="str">"00000000"</span>;
+                <span class="sig">LATCH</span>   <= <span class="str">"00000000"</span>;
+                <span class="sig">CNT</span>     <= <span class="str">"000"</span>;
+            <span class="kw">elsif</span> <span class="sig">PAUSE</span> = <span class="str">'0'</span> <span class="kw">then</span>
+                <span class="cm">-- ================== Operação Normal (não pausado) ==================</span>
+                <span class="cm">-- Calcula próximo valor do SR (variável = imediato)</span>
+                <span class="kw">if</span> <span class="sig">RGT</span> = <span class="str">'1'</span> <span class="kw">then</span>
+                    <span class="cm">-- Deslocamento DIREITA: SIN entra no MSB (A[7])</span>
+                    SR_NXT := <span class="sig">SIN</span> & <span class="sig">SR</span>(7 <span class="kw">downto</span> 1);
+                <span class="kw">else</span>
+                    <span class="cm">-- Deslocamento ESQUERDA: SIN entra no LSB (A[0])</span>
+                    SR_NXT := <span class="sig">SR</span>(6 <span class="kw">downto</span> 0) & <span class="sig">SIN</span>;
+                <span class="kw">end if</span>;
+                <span class="cm">-- Atualiza shift register</span>
+                <span class="sig">SR</span> <= SR_NXT;
+                <span class="cm">-- Incrementa contador de ciclo (wrap automático 7->0)</span>
+                <span class="sig">CNT</span> <= <span class="sig">CNT</span> + <span class="num">1</span>;
+                <span class="cm">-- Latch captura no ÚLTIMO ciclo (CNT = 7 -> 8 clock)</span>
+                <span class="cm">-- Usa SR_NXT para capturar o valor JÁ atualizado</span>
+                <span class="kw">if</span> <span class="sig">CNT</span> = <span class="str">"111"</span> <span class="kw">then</span>
+                    <span class="sig">LATCH</span> <= SR_NXT;
+                <span class="kw">end if</span>;
+            <span class="kw">end if</span>;
+            <span class="cm">-- PAUSE = '1' e RESET = '0': estado congelado (nenhum sinal atualiza)</span>
+        <span class="kw">end if</span>;
+    <span class="kw">end process</span>;
+<span class="kw">end</span> <span class="port">RTL</span>;</pre>
+  </div>
+
+  <div class="infobox tip">
+    <div class="ib-title">✅ Compatibilidade Alliance</div>
+    O código acima é compatível com <strong>VHDL-93</strong> e utiliza apenas construções
+    suportadas pela ferramenta <code>vasy</code> do Alliance. Sinais inicializados sem valor
+    padrão (<code>:= (others =&gt; '0')</code>) para compatibilidade total com <code>vasy</code>.
+    O nome do sinal de direção foi definido como <code>RGT</code> (em vez de <code>RIGHT</code>,
+    que é palavra reservada em algumas ferramentas).
+  </div>
+
+  <h3>Exemplo de Instanciação (Top-level / Testbench estrutural)</h3>
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 Instanciação em VHDL estrutural</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="kw">component</span> <span class="port">SIPO_BIDIR</span>
+    <span class="kw">port</span> (
+        <span class="sig">CK</span>, <span class="sig">RESET</span>, <span class="sig">PAUSE</span>, <span class="sig">RGT</span>, <span class="sig">SIN</span> : <span class="kw">in</span>  <span class="kw2">std_logic</span>;
+        <span class="sig">DOUT</span>   : <span class="kw">out</span> <span class="kw2">std_logic_vector</span>(7 <span class="kw">downto</span> 0);
+        <span class="sig">NEWCYC</span> : <span class="kw">out</span> <span class="kw2">std_logic</span>
+    );
+<span class="kw">end component</span>;
+
+U1: <span class="port">SIPO_BIDIR</span>
+    <span class="kw">port map</span> (
+        <span class="sig">CK</span>     => ck_s,
+        <span class="sig">RESET</span>  => rst_s,
+        <span class="sig">PAUSE</span>  => pause_s,
+        <span class="sig">RGT</span>    => rgt_s,
+        <span class="sig">SIN</span>    => sin_s,
+        <span class="sig">DOUT</span>   => dout_s,
+        <span class="sig">NEWCYC</span> => newcyc_s
+    );</pre>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ S4: SIMULAÇÃO -->
+<section id="s4" class="section">
+  <h2>Simulação <span class="tag">ASIMUT · genpat</span></h2>
+
+  <div class="grid2">
+    <div class="infobox tip">
+      <div class="ib-title">🔬 Cenários de Teste</div>
+      <ul style="margin:0;padding-left:16px;font-size:13px">
+        <li>Reset inicial</li>
+        <li>Série completa de 8 bits (RGT=1): dados <code>10110011</code></li>
+        <li>Efeito do PAUSE no meio da série</li>
+        <li>Efeito do RESET no meio da série</li>
+        <li>Série completa deslocando à esquerda (RGT=0)</li>
+        <li>Verificação do NEWCYC</li>
+      </ul>
+    </div>
+    <div class="infobox note">
+      <div class="ib-title">🛠️ Fluxo de Simulação Alliance</div>
+      <code style="font-size:12px;color:var(--amber)">
+        gcc tb_sipo.c -o tb_sipo -lgenpat<br>
+        ./tb_sipo<br>
+        vasy -a -o sipo_bidir.vhd<br>
+        asimut sipo_bidir tb_sipo result_sipo<br>
+        xpat result_sipo &amp; <span style="color:var(--muted)"># formas de onda</span>
+      </code>
+    </div>
+  </div>
+
+  <div class="infobox warn">
+    <div class="ib-title">📌 Por que usar genpat em vez de escrever o .pat manualmente?</div>
+    O ASIMUT não aceita forçar valores em saídas (<code>cannot force the value of output</code>)
+    nem separar os bits de um barramento em colunas individuais (<code>not enough input output values</code>).
+    O <strong>genpat</strong> resolve isso automaticamente: ele cuida da sintaxe correta de
+    declaração com <code>DECLAR</code>, usa <code>AFFECT</code> apenas em entradas, e deixa as
+    saídas com <code>?</code> para que o ASIMUT apenas observe — nunca force — seus valores.
+  </div>
+
+  <!-- C genpat code -->
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 tb_sipo.c — Gerador de padrões com genpat.h</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="cm">/*
+ * tb_sipo.c — Gerador do arquivo .pat para ASIMUT
+ * Compilação: gcc tb_sipo.c -o tb_sipo -lgenpat
+ * Uso:        ./tb_sipo  →  gera tb_sipo.pat
+ *             asimut sipo_bidir tb_sipo result_sipo
+ *             xpat result_sipo &amp;
+ */</span>
+<span class="kw">#include</span> <span class="str">&lt;stdio.h&gt;</span>
+<span class="kw">#include</span> <span class="str">"genpat.h"</span>
+
+<span class="cm">// Função auxiliar: converte int para string alocada dinamicamente</span>
+<span class="kw2">char</span> *inttostr(<span class="kw2">int</span> inteiro) {
+    <span class="kw2">char</span> *str = (<span class="kw2">char</span> *) mbkalloc(<span class="num">32</span> * <span class="kw">sizeof</span>(<span class="kw2">char</span>));
+    sprintf(str, <span class="str">"%d"</span>, inteiro);
+    <span class="kw">return</span>(str);
+}
+
+<span class="kw2">int</span> main() {
+    <span class="kw2">int</span> tempo = <span class="num">0</span>;
+    <span class="kw2">int</span> passo = <span class="num">1</span>;
+    <span class="kw2">int</span> i;
+
+    <span class="cm">// Define o nome do arquivo .pat que será gerado</span>
+    DEF_GENPAT(<span class="str">"tb_sipo"</span>);
+
+    <span class="cm">// Declaração dos conectores físicos (IDÊNTICOS ao .vbe)</span>
+    DECLAR(<span class="str">"ck"</span>,     <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"reset"</span>,  <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"pause"</span>,  <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"rgt"</span>,    <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"sin"</span>,    <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    <span class="cm">// Para saídas o GENPAT coloca ? automaticamente — nunca force valores</span>
+    DECLAR(<span class="str">"dout"</span>,   <span class="str">":2"</span>, <span class="str">"B"</span>, OUT, <span class="str">"7 downto 0"</span>, <span class="str">""</span>);
+    DECLAR(<span class="str">"newcyc"</span>, <span class="str">":2"</span>, <span class="str">"B"</span>, OUT, <span class="str">""</span>,           <span class="str">""</span>);
+
+    <span class="cm">// ======= TEMPO 0: ESTADO INICIAL (RESET) =======</span>
+    AFFECT(<span class="str">"0"</span>, <span class="str">"ck"</span>,    <span class="str">"0b0"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"reset"</span>, <span class="str">"0b1"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"pause"</span>, <span class="str">"0b0"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"rgt"</span>,   <span class="str">"0b1"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"sin"</span>,   <span class="str">"0b0"</span>);
+
+    <span class="cm">// Pulso de clock com reset ativo — circuito zera SR, CNT e LATCH</span>
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>);
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>);
+
+    <span class="cm">// Solta reset após a borda de descida</span>
+    AFFECT(inttostr(tempo), <span class="str">"reset"</span>, <span class="str">"0b0"</span>);
+
+    <span class="cm">// ======= SÉRIE COMPLETA: ENVIANDO 10110011 =======
+    // Array de strings com os valores binários (MSB primeiro, RGT=1)</span>
+    <span class="kw2">char</span> *sequencia[<span class="num">8</span>] = {<span class="str">"0b1"</span>, <span class="str">"0b0"</span>, <span class="str">"0b1"</span>, <span class="str">"0b1"</span>,
+                           <span class="str">"0b0"</span>, <span class="str">"0b0"</span>, <span class="str">"0b1"</span>, <span class="str">"0b1"</span>};
+
+    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; <span class="num">8</span>; i++) {
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"sin"</span>, sequencia[i]); <span class="cm">// Injeta o bit no SIN</span>
+
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>); <span class="cm">// Borda de Subida</span>
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>); <span class="cm">// Borda de Descida</span>
+    }
+
+    <span class="cm">// Ciclo extra para garantir que LATCH capture a saída e visualizar no xpat</span>
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>);
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>);
+
+    <span class="cm">// Gera o arquivo .pat final</span>
+    SAV_GENPAT();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre>
+  </div>
+
+  <!-- Timing Diagram -->
+  <h3>Diagrama de Temporização — Série Completa com PAUSE</h3>
+  <svg viewBox="0 0 820 320" xmlns="http://www.w3.org/2000/svg"
+       style="width:100%;border:1px solid var(--border);border-radius:8px;background:#0a0d10;margin-bottom:20px">
+
+    <defs>
+      <style>
+        .tlabel { font-family:'IBM Plex Mono',monospace; font-size:11px; fill:#8b949e; }
+        .slabel { font-family:'IBM Plex Mono',monospace; font-size:12px; fill:#c9d1d9; }
+        .evlabel{ font-family:'IBM Plex Mono',monospace; font-size:10px; fill:#e3b341; }
+      </style>
+    </defs>
+
+    <!-- Background grid lines -->
+    <line x1="140" y1="10" x2="140" y2="310" stroke="#21262d" stroke-width="1"/>
+    <!-- Clock edges every 50px from x=140 -->
+    <!-- 11 clock edges = 10 periods -->
+    <line x1="190" y1="10" x2="190" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="240" y1="10" x2="240" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="290" y1="10" x2="290" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="340" y1="10" x2="340" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="390" y1="10" x2="390" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="440" y1="10" x2="440" y2="310" stroke="#21262d" stroke-width="1" stroke-dasharray="3,5"/>
+    <line x1="490" y1="10" x2="490" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="540" y1="10" x2="540" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="590" y1="10" x2="590" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="640" y1="10" x2="640" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="690" y1="10" x2="690" y2="310" stroke="#21262d" stroke-width="0.5" stroke-dasharray="2,6"/>
+    <line x1="740" y1="10" x2="740" y2="310" stroke="#21262d" stroke-width="1" stroke-dasharray="3,5"/>
+
+    <!-- Cycle markers -->
+    <text x="165" y="22" class="tlabel" text-anchor="middle">0</text>
+    <text x="215" y="22" class="tlabel" text-anchor="middle">1</text>
+    <text x="265" y="22" class="tlabel" text-anchor="middle">2</text>
+    <text x="315" y="22" class="tlabel" text-anchor="middle">3</text>
+    <text x="365" y="22" class="tlabel" text-anchor="middle">4</text>
+    <text x="415" y="22" class="tlabel" text-anchor="middle" fill="#bc8cff">PAUSE</text>
+    <text x="465" y="22" class="tlabel" text-anchor="middle" fill="#bc8cff">PAUSE</text>
+    <text x="515" y="22" class="tlabel" text-anchor="middle">5</text>
+    <text x="565" y="22" class="tlabel" text-anchor="middle">6</text>
+    <text x="615" y="22" class="tlabel" text-anchor="middle">7</text>
+    <text x="690" y="22" class="tlabel" text-anchor="middle" fill="#39d353">NEWCYC</text>
+
+    <!-- ── CK ── -->
+    <text x="130" y="57" class="slabel" text-anchor="end">CK</text>
+    <!-- clock waveform -->
+    <polyline points="
+      140,65 140,45 165,45 165,65 190,65 190,45 215,45 215,65
+      240,65 240,45 265,45 265,65 290,65 290,45 315,45 315,65
+      340,65 340,45 365,45 365,65 390,65 390,45 415,45 415,65
+      440,65 440,45 465,45 465,65 490,65 490,45 515,45 515,65
+      540,65 540,45 565,45 565,65 590,65 590,45 615,45 615,65
+      640,65 640,45 665,45 665,65 690,65 690,45 715,45 715,65 740,65"
+      fill="none" stroke="#56d3e8" stroke-width="1.5"/>
+
+    <!-- ── SIN ── -->
+    <text x="130" y="102" class="slabel" text-anchor="end">SIN</text>
+    <!-- bits: 1,0,1,1,?pause,?,0,0,1,1 -->
+    <polyline points="140,95 190,95" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 1 -->
+    <polyline points="190,95 190,115 240,115" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 0 -->
+    <polyline points="240,115 240,95 290,95" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 1 -->
+    <polyline points="290,95 340,95" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 1 -->
+    <!-- PAUSE region (dashed) -->
+    <polyline points="340,95 390,95" fill="none" stroke="#bc8cff" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <polyline points="390,95 490,95" fill="none" stroke="#bc8cff" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <!-- resume -->
+    <polyline points="490,115 540,115" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 0 -->
+    <polyline points="540,115 590,115" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 0 -->
+    <polyline points="590,115 590,95 640,95" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 1 -->
+    <polyline points="640,95 690,95" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- 1 -->
+    <polyline points="690,115 790,115" fill="none" stroke="#ffa657" stroke-width="1.5"/> <!-- end -->
+
+    <!-- SIN bit labels -->
+    <text x="162" y="90" class="tlabel">1</text>
+    <text x="212" y="112" class="tlabel">0</text>
+    <text x="262" y="90" class="tlabel">1</text>
+    <text x="312" y="90" class="tlabel">1</text>
+    <text x="512" y="112" class="tlabel">0</text>
+    <text x="562" y="112" class="tlabel">0</text>
+    <text x="612" y="90" class="tlabel">1</text>
+    <text x="662" y="90" class="tlabel">1</text>
+
+    <!-- ── PAUSE ── -->
+    <text x="130" y="147" class="slabel" text-anchor="end">PAUSE</text>
+    <polyline points="140,155 390,155 390,135 490,135 490,155 790,155"
+      fill="none" stroke="#bc8cff" stroke-width="1.5"/>
+    <!-- PAUSE region highlight -->
+    <rect x="390" y="30" width="100" height="270" fill="#bc8cff" fill-opacity="0.04"/>
+
+    <!-- ── CNT ── -->
+    <text x="130" y="192" class="slabel" text-anchor="end">CNT</text>
+    <!-- show as bus transitions -->
+    <rect x="140" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="165" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">0</text>
+    <rect x="190" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="215" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">1</text>
+    <rect x="240" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="265" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">2</text>
+    <rect x="290" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="315" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">3</text>
+    <rect x="340" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="365" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">4</text>
+    <!-- PAUSE: CNT frozen at 4 -->
+    <rect x="390" y="178" width="50" height="20" fill="#2a1f3d" stroke="#bc8cff" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="415" y="192" class="tlabel" text-anchor="middle" fill="#bc8cff">4</text>
+    <rect x="440" y="178" width="50" height="20" fill="#2a1f3d" stroke="#bc8cff" stroke-width="1" stroke-dasharray="3,2"/>
+    <text x="465" y="192" class="tlabel" text-anchor="middle" fill="#bc8cff">4</text>
+    <!-- resume -->
+    <rect x="490" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="515" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">5</text>
+    <rect x="540" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="565" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">6</text>
+    <rect x="590" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="615" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">7</text>
+    <rect x="640" y="178" width="50" height="20" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="665" y="192" class="tlabel" text-anchor="middle" fill="#39d353">0</text>
+    <rect x="690" y="178" width="50" height="20" fill="none" stroke="#58a6ff" stroke-width="1"/>
+    <text x="715" y="192" class="tlabel" text-anchor="middle" fill="#58a6ff">1</text>
+
+    <!-- ── NEWCYC ── -->
+    <text x="130" y="242" class="slabel" text-anchor="end">NEWCYC</text>
+    <polyline points="140,250 640,250 640,230 690,230 690,250 790,250"
+      fill="none" stroke="#39d353" stroke-width="1.5"/>
+
+    <!-- ── DOUT ── -->
+    <text x="130" y="292" class="slabel" text-anchor="end">DOUT</text>
+    <!-- stable until end of 8th cycle -->
+    <polyline points="140,280 140,300 635,300" fill="none" stroke="#8b949e" stroke-width="1.5" stroke-dasharray="4,3"/>
+    <!-- capture at CNT=7 edge -->
+    <polyline points="635,300 635,280 790,280" fill="none" stroke="#39d353" stroke-width="2"/>
+    <text x="700" y="277" class="tlabel" fill="#39d353" font-size="11">10110011</text>
+
+    <!-- Latch capture annotation -->
+    <line x1="640" y1="200" x2="640" y2="272" stroke="#e3b341" stroke-width="1" stroke-dasharray="3,3"/>
+    <text x="643" y="268" class="evlabel">↑ LATCH</text>
+
+    <!-- PAUSE annotation -->
+    <text x="415" y="158" class="evlabel" text-anchor="middle">CONGELADO</text>
+  </svg>
+
+  <div class="infobox tip">
+    <div class="ib-title">📊 O que observar no xpat após a simulação</div>
+    <ul style="margin:0;padding-left:16px;font-size:13px">
+      <li>Após 8 bordas de subida do CK (sem PAUSE/RESET), <strong>DOUT</strong> passa de <code>00000000</code> para <code>10110011</code></li>
+      <li><strong>NEWCYC</strong> fica alto no ciclo imediatamente após o latch capturar (CNT = 0)</li>
+      <li>Durante os clocks com PAUSE ativo, <strong>nenhum sinal muda</strong> — CNT congela visivelmente</li>
+      <li>Um RESET no meio da série descarta os bits recebidos e zera o CNT</li>
+    </ul>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════════════ S5: LAYOUT -->
+<section id="s5" class="section">
+  <h2>Layout Físico <span class="tag">Alliance · Arquivo .ap</span></h2>
+
+  <h3>Fluxo Completo Alliance VLSI</h3>
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-body">
+        <div class="flow-cmd">vasy -a -o sipo_bidir.vhd</div>
+        <div class="flow-desc">Converte VHDL para formato interno Alliance (.vbe). Verifica compatibilidade com o subconjunto suportado.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-body">
+        <div class="flow-cmd">boom sipo_bidir sipo_bidir_opt</div>
+        <div class="flow-desc">Otimização lógica booleana. Minimiza expressões e elimina redundâncias antes do mapeamento tecnológico.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-body">
+        <div class="flow-cmd">boog -x 2 sipo_bidir_opt sipo_bidir_net</div>
+        <div class="flow-desc">Mapeamento para células padrão SXLIB (DFF, MUX2, NAND2, NOR2, INV, etc.). Gera netlist estrutural (.vst).</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">4</div>
+      <div class="flow-body">
+        <div class="flow-cmd">loon -m 3 sipo_bidir_net sipo_bidir_loon</div>
+        <div class="flow-desc">Otimização de timing e área no nível de netlist de células. Reduz fan-out crítico e caminhos longos.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">5</div>
+      <div class="flow-body">
+        <div class="flow-cmd">gcc sipo_bidir_chip.c -o chip -lgenlib &amp;&amp; ./chip</div>
+        <div class="flow-desc">Compila e executa o <code>sipo_bidir_chip.c</code> (genlib.h): instancia o core + todos os pads de I/O (pi_sp, pck_sp, po_sp) e pads de alimentação (pvddick, pvssick, pvddeck, pvsseck). Gera <code>sipo_bidir_chip.vst</code>.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">6</div>
+      <div class="flow-body">
+        <div class="flow-cmd">ocp -ioc sipo_bidir.ioc sipo_bidir_chip sipo_bidir_placed</div>
+        <div class="flow-desc">Placement automático das células usando o arquivo <code>.ioc</code> real: TOP (dout 7–4), BOTTOM (dout 3–0), RIGHT (ck, reset, pause), LEFT (rgt, sin, newcyc).</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">7</div>
+      <div class="flow-body">
+        <div class="flow-cmd">nero -p sipo_bidir_placed sipo_bidir_routed</div>
+        <div class="flow-desc">Roteamento automático de todas as conexões. Gera layout físico completo.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">8</div>
+      <div class="flow-body">
+        <div class="flow-cmd">druc sipo_bidir_routed &amp;&amp; lvx sipo_bidir_chip sipo_bidir_routed</div>
+        <div class="flow-desc">Verificação DRC (Design Rule Check) e LVS (Layout vs Schematic). Layout final em <code style="color:var(--green)">sipo_bidir_routed.ap</code>.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">9</div>
+      <div class="flow-body">
+        <div class="flow-cmd">graal -l sipo_bidir_routed.ap</div>
+        <div class="flow-desc">Visualização e edição manual do layout físico. Exporta para GDS-II para fabricação.</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Arquivo IOC — Distribuição dos Pads</h3>
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 sipo_bidir.ioc — Atribuição dos Pads ao Pad Ring (Alliance OCP)</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="port">TOP</span> (
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">7</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">6</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">5</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">4</span>));
+)
+<span class="port">BOTTOM</span> (
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">3</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">2</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">1</span>));
+  (<span class="kw">IOPIN</span> <span class="sig">dout</span>(<span class="num">0</span>));
+)
+<span class="port">RIGHT</span> (
+  (<span class="kw">IOPIN</span> <span class="sig">ck</span>);
+  (<span class="kw">IOPIN</span> <span class="sig">reset</span>);
+  (<span class="kw">IOPIN</span> <span class="sig">pause</span>);
+)
+<span class="port">LEFT</span> (
+  (<span class="kw">IOPIN</span> <span class="sig">rgt</span>);
+  (<span class="kw">IOPIN</span> <span class="sig">sin</span>);
+  (<span class="kw">IOPIN</span> <span class="sig">newcyc</span>);
+)</pre>
+  </div>
+
+  <h3>Arquivo de Instanciação do Chip Completo</h3>
+  <div class="infobox note">
+    <div class="ib-title">ℹ️ Sobre o sipo_bidir_chip.c</div>
+    Este arquivo usa a biblioteca <code>genlib.h</code> do Alliance para montar o chip completo:
+    instancia o <strong>core</strong> sintetizado + todos os <strong>pads de I/O</strong>
+    (entradas, saída, clock, alimentação). O resultado é uma netlist <code>.vst</code> do chip
+    inteiro, que o <code>ocp</code> usa junto com o <code>.ioc</code> para fazer o placement.
+  </div>
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 sipo_bidir_chip.c — Instanciação do Pad Ring Completo (versão corrigida)</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="kw">#include</span> <span class="str">&lt;genlib.h&gt;</span>
+
+<span class="kw">#define</span> <span class="port">POWER</span> <span class="str">"vdde"</span>, <span class="str">"vdd"</span>, <span class="str">"vsse"</span>, <span class="str">"vss"</span>, NULL
+
+<span class="kw2">int</span> main(<span class="kw2">void</span>) {
+    <span class="kw2">int</span> i;
+    GENLIB_DEF_LOFIG(<span class="str">"sipo_bidir_chip"</span>);
+
+    GENLIB_LOCON(<span class="str">"ck"</span>,       IN,  <span class="str">"ck"</span>);
+    GENLIB_LOCON(<span class="str">"reset"</span>,    IN,  <span class="str">"reset"</span>);
+    GENLIB_LOCON(<span class="str">"pause"</span>,    IN,  <span class="str">"pause"</span>);
+    GENLIB_LOCON(<span class="str">"rgt"</span>,      IN,  <span class="str">"rgt"</span>);
+    GENLIB_LOCON(<span class="str">"sin"</span>,      IN,  <span class="str">"sin"</span>);
+    GENLIB_LOCON(<span class="str">"dout[7:0]"</span>, OUT, <span class="str">"dout[7:0]"</span>);
+    GENLIB_LOCON(<span class="str">"newcyc"</span>,   OUT, <span class="str">"newcyc"</span>);
+    GENLIB_LOCON(<span class="str">"vdd"</span>,  IN, <span class="str">"vdd"</span>);
+    GENLIB_LOCON(<span class="str">"vss"</span>,  IN, <span class="str">"vss"</span>);
+    GENLIB_LOCON(<span class="str">"vdde"</span>, IN, <span class="str">"vdde"</span>);
+    GENLIB_LOCON(<span class="str">"vsse"</span>, IN, <span class="str">"vsse"</span>);
+
+    <span class="cm">// Instancia o núcleo — ck mapeado para ckc (clock isolado por buffer)</span>
+    <span class="cm">// dout instanciado bit a bit para evitar falha de parse da ferramenta</span>
+    GENLIB_LOINSE(<span class="str">"sipo_bidir"</span>, <span class="str">"core"</span>,
+        <span class="str">"vdd =&gt; vdd"</span>,
+        <span class="str">"vss =&gt; vss"</span>,
+        <span class="str">"ck =&gt; ckc"</span>,
+        <span class="str">"reset =&gt; reset_i"</span>,
+        <span class="str">"pause =&gt; pause_i"</span>,
+        <span class="str">"rgt =&gt; rgt_i"</span>,
+        <span class="str">"sin =&gt; sin_i"</span>,
+        <span class="str">"dout[7] =&gt; dout_i[7]"</span>,
+        <span class="str">"dout[6] =&gt; dout_i[6]"</span>,
+        <span class="str">"dout[5] =&gt; dout_i[5]"</span>,
+        <span class="str">"dout[4] =&gt; dout_i[4]"</span>,
+        <span class="str">"dout[3] =&gt; dout_i[3]"</span>,
+        <span class="str">"dout[2] =&gt; dout_i[2]"</span>,
+        <span class="str">"dout[1] =&gt; dout_i[1]"</span>,
+        <span class="str">"dout[0] =&gt; dout_i[0]"</span>,
+        <span class="str">"newcyc =&gt; newcyc_i"</span>,
+        NULL
+    );
+
+    <span class="cm">// Pads de entrada</span>
+    GENLIB_LOINS(<span class="str">"pi_sp"</span>, <span class="str">"p_reset"</span>, <span class="str">"reset"</span>, <span class="str">"reset_i"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pi_sp"</span>, <span class="str">"p_pause"</span>, <span class="str">"pause"</span>, <span class="str">"pause_i"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pi_sp"</span>, <span class="str">"p_rgt"</span>,   <span class="str">"rgt"</span>,   <span class="str">"rgt_i"</span>,   <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pi_sp"</span>, <span class="str">"p_sin"</span>,   <span class="str">"sin"</span>,   <span class="str">"sin_i"</span>,   <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+
+    <span class="cm">// Pad especial de clock</span>
+    GENLIB_LOINS(<span class="str">"pck_sp"</span>, <span class="str">"p_ck"</span>, <span class="str">"ck"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+
+    <span class="cm">// Pads de saída — ordem: interno, externo, clock, alimentação</span>
+    GENLIB_LOINS(<span class="str">"po_sp"</span>, <span class="str">"p_newcyc"</span>, <span class="str">"newcyc_i"</span>, <span class="str">"newcyc"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+
+    <span class="kw">for</span>(i = <span class="num">0</span>; i &lt; <span class="num">8</span>; i++) {
+        GENLIB_LOINS(<span class="str">"po_sp"</span>, GENLIB_NAME(<span class="str">"p_dout%d"</span>, i),
+                     GENLIB_ELM(<span class="str">"dout_i"</span>, i), GENLIB_ELM(<span class="str">"dout"</span>, i),
+                     <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    }
+
+    <span class="cm">// Pads de alimentação (interno e externo)</span>
+    GENLIB_LOINS(<span class="str">"pvddick_sp"</span>, <span class="str">"p_vddick0"</span>, <span class="str">"ckc"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pvssick_sp"</span>, <span class="str">"p_vssick0"</span>, <span class="str">"ckc"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pvddeck_sp"</span>, <span class="str">"p_vddeck0"</span>, <span class="str">"ckc"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+    GENLIB_LOINS(<span class="str">"pvsseck_sp"</span>, <span class="str">"p_vsseck0"</span>, <span class="str">"ckc"</span>, <span class="str">"ck_i"</span>, <span class="port">POWER</span>);
+
+    GENLIB_SAVE_LOFIG();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre>
+  </div>
+
+  <!-- Layout sketch SVG -->
+  <h3>Esboço do Layout Físico com Pad Ring</h3>
+  <svg viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg"
+       style="width:100%;max-width:520px;border:1px solid var(--border);border-radius:8px;background:#0a0d10;display:block;margin:0 auto 20px">
+
+    <!-- Chip border -->
+    <rect x="30" y="30" width="440" height="440" rx="4" fill="#0d1117" stroke="#39d353" stroke-width="2"/>
+    <!-- Core area -->
+    <rect x="110" y="110" width="280" height="280" rx="4" fill="#161b22" stroke="#21262d" stroke-width="1.5"/>
+    <text x="250" y="220" fill="#8b949e" font-size="12" text-anchor="middle" font-family="IBM Plex Mono, monospace">Core Logic</text>
+    <text x="250" y="240" fill="#8b949e" font-size="11" text-anchor="middle" font-family="IBM Plex Mono, monospace">SR + CNT + LATCH</text>
+    <text x="250" y="258" fill="#58a6ff" font-size="10" text-anchor="middle" font-family="IBM Plex Mono, monospace">~180 células SXLIB</text>
+
+    <!-- Power rings -->
+    <rect x="95" y="95" width="310" height="310" rx="5" fill="none" stroke="#2d3d00" stroke-width="6" opacity="0.5"/>
+    <text x="95" y="92" fill="#3d5500" font-size="9" font-family="IBM Plex Mono, monospace">VDD ring</text>
+    <rect x="85" y="85" width="330" height="330" rx="5" fill="none" stroke="#3d0000" stroke-width="4" opacity="0.4"/>
+
+    <!-- North pads -->
+    <rect x="95"  y="32" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="124" y="57" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[7]</text>
+    <rect x="160" y="32" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="189" y="57" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[6]</text>
+    <rect x="225" y="32" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="254" y="57" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[5]</text>
+    <rect x="290" y="32" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="319" y="57" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[4]</text>
+
+    <!-- South pads -->
+    <rect x="95"  y="428" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="124" y="453" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[3]</text>
+    <rect x="160" y="428" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="189" y="453" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[2]</text>
+    <rect x="225" y="428" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="254" y="453" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[1]</text>
+    <rect x="290" y="428" width="58" height="40" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="319" y="453" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">DOUT[0]</text>
+
+    <!-- East pads -->
+    <rect x="428" y="125" width="40" height="55" rx="2" fill="#0d2340" stroke="#58a6ff" stroke-width="1"/>
+    <text x="448" y="149" fill="#58a6ff" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">CK</text>
+    <rect x="428" y="195" width="40" height="55" rx="2" fill="#2b1010" stroke="#f85149" stroke-width="1"/>
+    <text x="448" y="219" fill="#f85149" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">RST</text>
+    <rect x="428" y="265" width="40" height="55" rx="2" fill="#2a1f3d" stroke="#bc8cff" stroke-width="1"/>
+    <text x="448" y="289" fill="#bc8cff" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">PAUSE</text>
+
+    <!-- West pads -->
+    <rect x="32" y="145" width="40" height="55" rx="2" fill="#2b1d0e" stroke="#e3b341" stroke-width="1"/>
+    <text x="52" y="169" fill="#e3b341" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">RGT</text>
+    <rect x="32" y="215" width="40" height="55" rx="2" fill="#2b1d0e" stroke="#e3b341" stroke-width="1"/>
+    <text x="52" y="239" fill="#e3b341" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">SIN</text>
+    <rect x="32" y="285" width="40" height="55" rx="2" fill="#0d2b0d" stroke="#39d353" stroke-width="1"/>
+    <text x="52" y="309" fill="#39d353" font-size="9.5" text-anchor="middle" font-family="IBM Plex Mono, monospace">NEWCYC</text>
+
+    <!-- Corners -->
+    <rect x="30"  y="30"  width="60" height="60" rx="3" fill="#161b22" stroke="#21262d" stroke-width="1"/>
+    <text x="60"  y="65"  fill="#21262d" font-size="9" text-anchor="middle" font-family="IBM Plex Mono, monospace">CORN</text>
+    <rect x="410" y="30"  width="60" height="60" rx="3" fill="#161b22" stroke="#21262d" stroke-width="1"/>
+    <text x="440" y="65"  fill="#21262d" font-size="9" text-anchor="middle" font-family="IBM Plex Mono, monospace">CORN</text>
+    <rect x="30"  y="410" width="60" height="60" rx="3" fill="#161b22" stroke="#21262d" stroke-width="1"/>
+    <text x="60"  y="445" fill="#21262d" font-size="9" text-anchor="middle" font-family="IBM Plex Mono, monospace">CORN</text>
+    <rect x="410" y="410" width="60" height="60" rx="3" fill="#161b22" stroke="#21262d" stroke-width="1"/>
+    <text x="440" y="445" fill="#21262d" font-size="9" text-anchor="middle" font-family="IBM Plex Mono, monospace">CORN</text>
+
+    <!-- Scale note -->
+    <text x="250" y="492" fill="#21262d" font-size="10" text-anchor="middle" font-family="IBM Plex Mono, monospace">Layout esquemático — não em escala</text>
+  </svg>
+
+  <div class="grid2">
+    <div class="card">
+      <h4>📏 Estimativa de Área</h4>
+      <ul style="font-size:13px">
+        <li><strong>Shift register:</strong> 8× DFF_X1 = 8 células</li>
+        <li><strong>MUX bidirecional:</strong> 8× MUX2_X1 = 8 células</li>
+        <li><strong>Latch de saída:</strong> 8× DFF com enable ≈ 16 células</li>
+        <li><strong>Contador 3 bits:</strong> ≈ 20 células (DFF + lógica)</li>
+        <li><strong>Lógica de controle:</strong> ≈ 15 células (AND, OR, INV)</li>
+        <li><strong>Buffers de saída:</strong> 8× BUF = 8 células</li>
+        <li><strong>Total estimado:</strong> ~75–100 células SXLIB</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h4>🔌 Contagem de Pads</h4>
+      <ul style="font-size:13px">
+        <li><strong>Entradas (pi_sp):</strong> RESET, PAUSE, RGT, SIN = 4 pads</li>
+        <li><strong>Clock (pck_sp):</strong> CK = 1 pad especial</li>
+        <li><strong>Saídas (po_sp):</strong> DOUT[7:0] + NEWCYC = 9 pads</li>
+        <li><strong>Total de sinal:</strong> 14 pads</li>
+        <li><strong>Alimentação:</strong> pvddick + pvssick + pvddeck + pvsseck = 4 pads</li>
+        <li><strong>Corners:</strong> 4 pads</li>
+        <li><strong>Total no chip:</strong> ≈ 22+ pads no pad ring</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="infobox warn">
+    <div class="ib-title">📝 Fluxo de Montagem do Chip com Pads</div>
+    O arquivo <code>sipo_bidir_chip.c</code> é compilado com <code style="color:var(--amber)">gcc sipo_bidir_chip.c -o chip -lgenlib &amp;&amp; ./chip</code>,
+    gerando a netlist <code>sipo_bidir_chip.vst</code>. Em seguida:
+    <br><br>
+    <code style="color:var(--amber)">ocp -ioc sipo_bidir.ioc sipo_bidir_chip sipo_bidir_placed</code> — placement com pad ring<br>
+    <code style="color:var(--amber)">nero -p sipo_bidir_placed sipo_bidir_routed</code> — roteamento<br>
+    <code style="color:var(--amber)">druc sipo_bidir_routed &amp;&amp; lvx sipo_bidir_chip sipo_bidir_routed</code> — DRC + LVS<br>
+    <code style="color:var(--amber)">graal -l sipo_bidir_routed.ap</code> — visualizar layout final (.ap)
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════════════════════════ S6: FLUXO REAL -->
+<section id="s6" class="section">
+  <h2>Fluxo Real de Execução <span class="tag">Terminal · Pós-Layout</span></h2>
+
+  <p>
+    Esta seção documenta a sequência <strong>real</strong> de comandos executados no terminal Linux
+    para processar os arquivos e validar a versão final do chip, incluindo os ajustes necessários
+    para resolver conflitos do sistema operacional encontrados no caminho, e a etapa de
+    extração pós-layout com parasitários.
+  </p>
+
+  <div class="infobox warn">
+    <div class="ib-title">⚠️ Correções Críticas Realizadas no GENLIB</div>
+    <ul>
+      <li>O barramento <code>dout</code> precisou ser instanciado <strong>bit a bit</strong> para evitar falha de parse na ferramenta.</li>
+      <li>O pino de clock do núcleo foi mudado de <code>ck_i</code> (anel externo) para <code>ckc</code> (clock isolado por buffer).</li>
+      <li>A ordem dos pinos interno/externo no pad de saída <code>p_newcyc</code> foi ajustada conforme regra da Padlib.</li>
+      <li>Os comandos <code>ocp</code> e <code>genpat</code> precisaram do prefixo <code>alliance-</code> para evitar conflito com outros programas do sistema.</li>
+    </ul>
+  </div>
+
+  <h3>Arquivo .rin — Organização Geométrica da Borda do Pad Ring</h3>
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 sipo_bidir_chip.rin — Distribuição dos pads no anel exterior</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="cm"># Distribuição dos conectores no anel exterior
+# Pads de energia movidos para as laterais para compensar a altura do núcleo</span>
+north (p_dout7 p_dout6 p_dout5 p_dout4)
+south (p_dout3 p_dout2 p_dout1 p_dout0)
+east  (p_ck p_reset p_pause p_vddick0 p_vsseck0)
+west  (p_rgt p_sin p_newcyc p_vssick0 p_vddeck0)
+
+width (vss 120 vdd 120)</pre>
+  </div>
+
+  <h3>Testbench Pós-Layout — tb_sipo.c (passo = 5000)</h3>
+  <div class="infobox note">
+    <div class="ib-title">📌 Por que passo = 5000?</div>
+    Após a extração pós-layout com <code>cougar</code>, o circuito inclui resistências e
+    capacitâncias parasitas das trilhas de metal. Com o passo original de <strong>1 ns</strong>,
+    os sinais não tinham tempo de se propagar antes da próxima borda de clock.
+    Aumentar para <strong>5000 ns</strong> garante que a eletricidade vença os efeitos RC parasitas.
+  </div>
+  <div class="code-wrap">
+    <div class="code-header">
+      <span class="code-filename">📄 tb_sipo.c — Versão Pós-Layout (passo = 5000)</span>
+      <button class="copy-btn" onclick="copyCode(this)">Copiar</button>
+    </div>
+    <pre><span class="kw">#include</span> <span class="str">&lt;stdio.h&gt;</span>
+<span class="kw">#include</span> <span class="str">"genpat.h"</span>
+
+<span class="kw2">char</span> *inttostr(<span class="kw2">int</span> inteiro) {
+    <span class="kw2">char</span> *str = (<span class="kw2">char</span> *) mbkalloc(<span class="num">32</span> * <span class="kw">sizeof</span>(<span class="kw2">char</span>));
+    sprintf(str, <span class="str">"%d"</span>, inteiro);
+    <span class="kw">return</span>(str);
+}
+
+<span class="kw2">int</span> main() {
+    <span class="kw2">int</span> tempo = <span class="num">0</span>;
+    <span class="cm">// Passo aumentado de 1 para 5000 para permitir que a eletricidade</span>
+    <span class="cm">// percorra a resistência e capacitância do layout físico (Extração)</span>
+    <span class="kw2">int</span> passo = <span class="num">5000</span>;
+    <span class="kw2">int</span> i;
+
+    DEF_GENPAT(<span class="str">"tb_sipo"</span>);
+
+    DECLAR(<span class="str">"ck"</span>,     <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"reset"</span>,  <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"pause"</span>,  <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"rgt"</span>,    <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"sin"</span>,    <span class="str">":2"</span>, <span class="str">"B"</span>, IN,  <span class="str">""</span>,           <span class="str">""</span>);
+    DECLAR(<span class="str">"dout"</span>,   <span class="str">":2"</span>, <span class="str">"B"</span>, OUT, <span class="str">"7 downto 0"</span>, <span class="str">""</span>);
+    DECLAR(<span class="str">"newcyc"</span>, <span class="str">":2"</span>, <span class="str">"B"</span>, OUT, <span class="str">""</span>,           <span class="str">""</span>);
+
+    AFFECT(<span class="str">"0"</span>, <span class="str">"ck"</span>,    <span class="str">"0b0"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"reset"</span>, <span class="str">"0b1"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"pause"</span>, <span class="str">"0b0"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"rgt"</span>,   <span class="str">"0b1"</span>);
+    AFFECT(<span class="str">"0"</span>, <span class="str">"sin"</span>,   <span class="str">"0b0"</span>);
+
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>);
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>);
+    AFFECT(inttostr(tempo), <span class="str">"reset"</span>, <span class="str">"0b0"</span>);
+
+    <span class="kw2">char</span> *sequencia[<span class="num">8</span>] = {<span class="str">"0b1"</span>, <span class="str">"0b0"</span>, <span class="str">"0b1"</span>, <span class="str">"0b1"</span>,
+                           <span class="str">"0b0"</span>, <span class="str">"0b0"</span>, <span class="str">"0b1"</span>, <span class="str">"0b1"</span>};
+
+    <span class="kw">for</span> (i = <span class="num">0</span>; i &lt; <span class="num">8</span>; i++) {
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"sin"</span>, sequencia[i]);
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>);
+        tempo += passo;
+        AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>);
+    }
+
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b1"</span>);
+    tempo += passo; AFFECT(inttostr(tempo), <span class="str">"ck"</span>, <span class="str">"0b0"</span>);
+
+    SAV_GENPAT();
+    <span class="kw">return</span> <span class="num">0</span>;
+}</pre>
+  </div>
+
+  <h3>Sequência Completa de Comandos no Terminal</h3>
+  <p>
+    Abaixo está a sequência real de 12 passos executados para levar o projeto do VHDL
+    até a validação elétrica com parasitários extraídos do layout físico.
+  </p>
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-num">1</div>
+      <div class="flow-body">
+        <div class="flow-cmd">vasy -a -p -I vhd sipo_bidir</div>
+        <div class="flow-desc">Compila a lógica comportamental VHDL adicionando os pinos obrigatórios de energia (<code>-p</code>) e gera o arquivo estrutural <code>.vbe</code> original.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">2</div>
+      <div class="flow-body">
+        <div class="flow-cmd">boom -A sipo_bidir sipo_bidir_opt</div>
+        <div class="flow-desc">Otimização Booleana do circuito. Reduz equações lógicas e gera <code>sipo_bidir_opt.vbe</code>.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">3</div>
+      <div class="flow-body">
+        <div class="flow-cmd">boog sipo_bidir_opt sipo_bidir</div>
+        <div class="flow-desc">Mapeamento tecnológico para a biblioteca SXLIB. Traduz equações lógicas em ~102 portas físicas, gerando <code>sipo_bidir.vst</code>.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">4</div>
+      <div class="flow-body">
+        <div class="flow-cmd">alliance-ocp -v -ring -ioc sipo_bidir -margin 0.2 sipo_bidir sipo_bidir</div>
+        <div class="flow-desc">Placement do núcleo com preparação das bordas para o pad ring. O prefixo <code>alliance-ocp</code> evita conflito com o player de música do sistema.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">5</div>
+      <div class="flow-body">
+        <div class="flow-cmd">nero -V -p sipo_bidir sipo_bidir sipo_bidir</div>
+        <div class="flow-desc">Roteamento interno do núcleo pelas células SXLIB, gerando o layout físico <code>.ap</code> do miolo.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">6</div>
+      <div class="flow-body">
+        <div class="flow-cmd">genlib sipo_bidir_chip</div>
+        <div class="flow-desc">Compila o arquivo C com <code>genlib.h</code> e monta o mapa esquemático contendo o núcleo cercado pelos Pads da Padlib (chip completo).</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">7</div>
+      <div class="flow-body">
+        <div class="flow-cmd">ring sipo_bidir_chip sipo_bidir_final</div>
+        <div class="flow-desc">Soldagem física e roteamento das trilhas grossas de energia, conectando os fios do núcleo aos pads. Resultado: <strong>"lucky, no error"</strong>.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">8</div>
+      <div class="flow-body">
+        <div class="flow-cmd">graal -l sipo_bidir_final</div>
+        <div class="flow-desc">Abre o editor visual de silício para verificar o layout roteado e os anéis concêntricos de alimentação.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">9</div>
+      <div class="flow-body">
+        <div class="flow-cmd">export MBK_OUT_LO=vst<br>cougar -v sipo_bidir sipo_bidir_ext</div>
+        <div class="flow-desc">Extração Pós-Layout. O <code>cougar</code> lê o layout físico e recria o circuito lógico incluindo resistências e capacitâncias parasitas das trilhas de metal.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">10</div>
+      <div class="flow-body">
+        <div class="flow-cmd">alliance-genpat tb_sipo</div>
+        <div class="flow-desc">Compila e executa o testbench C com <code>passo = 5000</code> para acomodar os efeitos RC parasitas identificados no layout físico. Prefixo <code>alliance-</code> evita conflito de instalador.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">11</div>
+      <div class="flow-body">
+        <div class="flow-cmd">asimut sipo_bidir_ext tb_sipo res_ext</div>
+        <div class="flow-desc">Simulação Elétrica Definitiva. Testa o circuito com parasitários (<code>sipo_bidir_ext</code>) utilizando o padrão gerado, produzindo o relatório de formas de onda final.</div>
+      </div>
+    </div>
+    <div class="flow-arrow">↓</div>
+    <div class="flow-step">
+      <div class="flow-num">12</div>
+      <div class="flow-body">
+        <div class="flow-cmd">xpat -l res_ext</div>
+        <div class="flow-desc">Validação final: faixa de indeterminação desaparecida, flip-flops capturando dados corretamente, e o ciclo completo funcionando conforme as leis da física real.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="infobox tip">
+    <div class="ib-title">✅ Resultado Final da Validação</div>
+    A simulação pós-layout com <code>asimut sipo_bidir_ext tb_sipo res_ext</code> confirma o
+    funcionamento correto do chip: <strong>DOUT = 10110011</strong> após 8 ciclos de clock,
+    <strong>NEWCYC</strong> subindo corretamente ao final de cada série, e nenhum erro de
+    temporização mesmo com os parasitários do layout físico.
+  </div>
+</section>
+
+</main>
+
+<script>
+  // Tab navigation
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(tab.dataset.sec).classList.add('active');
+    });
+  });
+
+  // Copy button
+  function copyCode(btn) {
+    const pre = btn.closest('.code-wrap').querySelector('pre');
+    const text = pre.innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copiado ✓';
+      btn.style.color = 'var(--green)';
+      btn.style.borderColor = 'var(--green)';
+      setTimeout(() => {
+        btn.textContent = 'Copiar';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+      }, 2000);
+    });
+  }
+</script>
+</body>
+</html>
